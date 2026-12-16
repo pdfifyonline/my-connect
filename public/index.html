@@ -1,1 +1,321 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>Connect – Chat & Video Call</title>
+<meta name="claude:search" content="A blue web app with text chat, voice call, video call and screen sharing, with a German-colours stripe (black, red, gold) and an install button. Similar to Zoom or WhatsApp calls.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a3d91">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.svg">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--b1:#0a3d91;--b2:#1e6fe0;--b3:#eaf2ff;--ink:#0b1b3a;--card:#fff;--mut:#5b6b8c;--de-k:#000;--de-r:#dd0000;--de-g:#ffce00}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--b3:#0c1a33;--ink:#eaf2ff;--card:#12264a;--mut:#9db3dd}}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;min-height:100%;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--b3);color:var(--ink);line-height:1.5}
+.flag{height:6px;background:linear-gradient(#000 0 33.3%,#dd0000 33.3% 66.6%,#ffce00 66.6%)}
+header{background:linear-gradient(135deg,var(--b1),var(--b2));color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px;position:sticky;top:env(safe-area-inset-top,0px);z-index:5}
+header h1{font-size:1.1rem;margin:0;flex:1}
+.av{width:38px;height:38px;border-radius:50%;background:#fff3;object-fit:cover;border:2px solid var(--de-g);display:grid;place-items:center;font-size:1rem;flex:none}
+button{font:inherit;cursor:pointer;border:0;border-radius:14px;padding:8px 16px;background:var(--b2);color:#fff}
+button.gold{background:var(--de-g);color:#000;font-weight:700}
+button.red{background:var(--de-r)}
+button.ghost{background:#ffffff26}
+button.on{outline:3px solid var(--de-g)}
+.wrap{max-width:980px;margin:0 auto;padding:14px}
+.card{background:var(--card);border-radius:22px;padding:20px;box-shadow:0 8px 28px #0a3d9122}
+input[type=text]{font:inherit;width:100%;padding:10px 14px;border-radius:12px;border:2px solid #1e6fe055;background:transparent;color:var(--ink)}
+.join{max-width:420px;margin:24px auto;text-align:center}
+.join .big{width:96px;height:96px;margin:0 auto 10px;border-radius:50%;background:var(--b3) center/cover;border:4px solid var(--de-g);display:grid;place-items:center;font-size:2rem;cursor:pointer}
+.join label{display:block;text-align:left;margin:10px 0 2px;color:var(--mut);font-size:.9rem}
+#app{display:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:12px}
+.tile{position:relative;background:#06193a;border-radius:18px;overflow:hidden;aspect-ratio:4/3;display:grid;place-items:center;color:#fff}
+.tile video{width:100%;height:100%;object-fit:cover}
+.tile.screen video{object-fit:contain}
+.tile .nm{position:absolute;bottom:6px;left:8px;background:#000a;border-radius:10px;padding:0 10px;font-size:.8rem}
+.tile .ph{font-size:2.4rem}
+.bar{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:12px}
+.chat{display:flex;flex-direction:column;height:300px}
+#msgs{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:4px}
+.m{max-width:80%;padding:6px 12px;border-radius:16px;background:var(--b3);align-self:flex-start;overflow-wrap:anywhere}
+.m.me{align-self:flex-end;background:var(--b2);color:#fff}
+.m small{display:block;opacity:.7;font-size:.72rem}
+.send{display:flex;gap:8px;margin-top:8px}
+.st{font-size:.8rem;color:var(--mut);text-align:center;margin:6px 0}
+.hint{font-size:.8rem;color:var(--mut);margin-top:12px}
+</style>
+</head>
+<body>
+<div class="flag"></div>
+<header>
+  <div class="av" id="hav">🔵</div>
+  <h1>Connect</h1>
+  <button class="gold" id="inst" hidden>⬇ Install</button>
+  <button class="ghost" id="fs" title="Full screen">⛶</button>
+</header>
+<div class="wrap">
+  <section class="card join" id="join">
+    <div class="big" id="pick">📷</div>
+    <input type="file" id="file" accept="image/*" hidden>
+    <label>Your name</label><input type="text" id="name" maxlength="20" placeholder="e.g. Ali">
+    <label>Room code (share it with your friend)</label><input type="text" id="code" maxlength="20" placeholder="e.g. berlin1" dir="ltr">
+    <p><button class="gold" id="go">Join room</button></p>
+    <p class="hint">Everyone enters the same code to chat and call. This only works for people who have been given access to this page.</p>
+  </section>
 
+  <div id="app">
+    <div class="st" id="status">…</div>
+    <div class="grid" id="grid"></div>
+    <div class="bar">
+      <button id="bVoice">📞 Voice call</button>
+      <button id="bVideo">🎥 Video call</button>
+      <button id="bMic" class="ghost" hidden>🎙 Mic</button>
+      <button id="bCam" class="ghost" hidden>📷 Camera</button>
+      <button id="bScr" class="ghost" hidden>🖥 Share screen</button>
+      <button id="bEnd" class="red" hidden>❌ End</button>
+    </div>
+    <div class="card chat">
+      <div id="msgs"></div>
+      <div class="send"><input type="text" id="txt" placeholder="Type a message…"><button id="bSend">Send</button></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+const $=s=>document.querySelector(s);
+const ME=Math.random().toString(36).slice(2,10);
+let name="",photo="",room=null,roomName="";
+const peers={}; // id -> {name,photo,pc,polite,making,ignore,stream,tile}
+let local=null,inCall=false,scr=null,pending=null;
+const bufs={};
+const ICE={iceServers:[{urls:"stun:stun.l.google.com:19302"}]};
+
+function mkRoom(name){
+  const L={},PL=[],CL=[];let ws,open=false,n=1;
+  const o={
+    emit(t,d){if(open)ws.send(JSON.stringify({t,d}));return Promise.resolve()},
+    on(t,f){(L[t]=L[t]||[]).push(f)},
+    peers(){return {length:n}},
+    onPeers(f){PL.push(f)},
+    onConnection(f){CL.push(f)},
+    connected(){return open}
+  };
+  (function c(){
+    ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws?room="+encodeURIComponent(name));
+    ws.onopen=()=>{open=true;CL.forEach(f=>f(true))};
+    ws.onclose=()=>{open=false;setTimeout(c,2000)};
+    ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}
+      if(m.n){n=m.n;PL.forEach(f=>f())}else(L[m.t]||[]).forEach(f=>f({data:m.d}))};
+  })();
+  return o;
+}
+// ---------- profile photo ----------
+$("#pick").onclick=()=>$("#file").click();
+$("#file").onchange=e=>{
+  const f=e.target.files[0]; if(!f)return;
+  const im=new Image(); im.onload=()=>{
+    const c=document.createElement("canvas");c.width=c.height=48;
+    const s=Math.min(im.width,im.height);
+    c.getContext("2d").drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,48,48);
+    photo=c.toDataURL("image/jpeg",.6);
+    $("#pick").style.backgroundImage="url("+photo+")";$("#pick").textContent="";
+  }; im.src=URL.createObjectURL(f);
+};
+
+// ---------- install ----------
+let dp=null;
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();dp=e;$("#inst").hidden=false});
+$("#inst").onclick=async()=>{ if(dp){dp.prompt();await dp.userChoice;dp=null;$("#inst").hidden=true} };
+if(/iphone|ipad/i.test(navigator.userAgent)&&!navigator.standalone){
+  $("#inst").hidden=false;
+  $("#inst").onclick=()=>alert("On iPhone: tap the Share button, then “Add to Home Screen”.");
+}
+$("#fs").onclick=()=>{ try{ document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen() }catch(e){} };
+
+// ---------- join ----------
+$("#go").onclick=async()=>{
+  name=$("#name").value.trim()||"Guest";
+  roomName=($("#code").value.trim().toLowerCase().replace(/[^a-z0-9_.-]/g,"")||"main");
+  if(photo){const a=$("#hav");a.textContent="";a.style.background="url("+photo+") center/cover"}
+  $("#join").style.display="none";$("#app").style.display="block";
+  $("#status").textContent="Connecting…";
+  try{
+    room=mkRoom(roomName);
+    room.on("chat",onChat);room.on("sig",onSig);
+    room.onPeers(()=>{$("#status").textContent="Room: "+roomName+" · People: "+room.peers().length});
+    room.onConnection(c=>{ if(c){ room.emit("sig",{t:"hello",from:ME}); } });
+    $("#status").textContent="Room: "+roomName;
+    room.emit("sig",{t:"hello",from:ME});
+  }catch(e){$("#status").textContent="Could not connect. Please try again."}
+};
+
+// ---------- chat ----------
+function addMsg(who,text,me){
+  const d=document.createElement("div");d.className="m"+(me?" me":"");
+  const s=document.createElement("small");s.textContent=who;
+  d.append(s,document.createTextNode(text));
+  const box=$("#msgs");box.append(d);box.scrollTop=box.scrollHeight;
+}
+function sendChat(){
+  const t=$("#txt").value.trim();if(!t||!room)return;
+  room.emit("chat",{from:ME,n:name,t:t.slice(0,1000)}).catch(()=>{});
+  $("#txt").value="";
+}
+$("#bSend").onclick=sendChat;
+$("#txt").onkeydown=e=>{if(e.key==="Enter")sendChat()};
+function onChat(m){
+  const d=m.data||{};if(typeof d.t!=="string")return;
+  addMsg(String(d.n||"Guest").slice(0,20),d.t,d.from===ME);
+}
+
+// ---------- signaling (chunked: emit limit 4 KiB) ----------
+function sig(to,obj){
+  if(!room)return;
+  const s=JSON.stringify(obj),id=Math.random().toString(36).slice(2,8),n=Math.ceil(s.length/2400);
+  for(let i=0;i<n;i++)room.emit("sig",{t:"c",from:ME,to,id,i,n,s:s.slice(i*2400,(i+1)*2400)}).catch(()=>{});
+}
+function onSig(m){
+  const d=m.data;if(!d||d.from===ME)return;
+  if(d.to&&d.to!==ME)return;
+  if(d.t==="hello"){ if(d.from) note(d.from,d.n,d.p); sig(d.from,{t:"info",n:name,p:photo,inCall}); return }
+  if(d.t==="c"){
+    const b=bufs[d.id]||(bufs[d.id]={n:d.n,p:[],c:0});
+    if(!b.p[d.i]){b.p[d.i]=d.s;b.c++}
+    if(b.c===b.n){delete bufs[d.id];try{handle(d.from,JSON.parse(b.p.join("")))}catch(e){}}
+  }
+}
+function note(id){ if(!peers[id])peers[id]={name:"Guest",photo:"",polite:ME>id}; }
+async function handle(id,o){
+  note(id);const p=peers[id];
+  if(o.t==="info"){p.name=String(o.n||"Guest").slice(0,20);p.photo=typeof o.p==="string"&&o.p.startsWith("data:image/")?o.p:"";
+    if(o.inCall&&inCall)connect(id);return}
+  if(o.t==="in"){ if(inCall){sig(id,{t:"here",n:name,p:photo})} p.name=String(o.n||p.name).slice(0,20);return}
+  if(o.t==="here"){p.name=String(o.n||p.name).slice(0,20);if(inCall)connect(id);return}
+  if(o.t==="bye"){drop(id);return}
+  if(!inCall)return;
+  const pc=connect(id,true);
+  if(o.t==="desc"){
+    const offer=o.d.type==="offer";
+    const coll=offer&&(p.making||pc.signalingState!=="stable");
+    p.ignore=!p.polite&&coll;if(p.ignore)return;
+    try{
+      await pc.setRemoteDescription(o.d);
+      if(offer){await pc.setLocalDescription();sig(id,{t:"desc",d:pc.localDescription})}
+    }catch(e){}
+  }else if(o.t==="ice"){
+    try{await pc.addIceCandidate(o.c)}catch(e){if(!p.ignore){}}
+  }
+}
+
+// ---------- WebRTC mesh ----------
+function connect(id,passive){
+  note(id);const p=peers[id];
+  if(p.pc)return p.pc;
+  const pc=p.pc=new RTCPeerConnection(ICE);
+  p.stream=new MediaStream();
+  pc.ontrack=e=>{p.stream.addTrack(e.track);showTile(id)};
+  pc.onicecandidate=e=>{if(e.candidate)sig(id,{t:"ice",c:e.candidate})};
+  pc.onnegotiationneeded=async()=>{
+    try{p.making=true;await pc.setLocalDescription();sig(id,{t:"desc",d:pc.localDescription})}
+    catch(e){}finally{p.making=false}
+  };
+  pc.onconnectionstatechange=()=>{if(["failed","closed"].includes(pc.connectionState))drop(id)};
+  const tr=local?local.getTracks():[];
+  if(scr)scr.getVideoTracks().forEach(t=>pc.addTrack(t,scr));
+  tr.forEach(t=>{ if(!(scr&&t.kind==="video"))pc.addTrack(t,local) });
+  if(!pc.getSenders().length)pc.addTransceiver("audio",{direction:"recvonly"});
+  return pc;
+}
+function showTile(id){
+  const p=peers[id];if(!p||!p.stream)return;
+  if(!p.tile){
+    const t=p.tile=document.createElement("div");t.className="tile";
+    const v=document.createElement("video");v.autoplay=true;v.playsInline=true;
+    const nm=document.createElement("span");nm.className="nm";
+    t.append(v,nm);$("#grid").append(t);
+    p.tile.v=v;p.tile.nm=nm;
+  }
+  p.tile.v.srcObject=p.stream;p.tile.nm.textContent=p.name;
+  p.tile.v.play().catch(()=>{});
+}
+function drop(id){
+  const p=peers[id];if(!p)return;
+  try{p.pc&&p.pc.close()}catch(e){}
+  p.tile&&p.tile.remove();p.pc=null;p.tile=null;p.stream=null;
+}
+
+// ---------- calls ----------
+async function startCall(video){
+  if(inCall)return;
+  try{
+    local=await navigator.mediaDevices.getUserMedia({audio:true,video:video?{facingMode:"user"}:false});
+  }catch(e){
+    $("#status").textContent="Microphone or camera permission was denied.";return
+  }
+  inCall=true;
+  const t=document.createElement("div");t.className="tile";t.id="me";
+  const v=document.createElement("video");v.autoplay=true;v.muted=true;v.playsInline=true;v.srcObject=local;
+  const nm=document.createElement("span");nm.className="nm";nm.textContent="You";
+  t.append(v,nm);$("#grid").prepend(t);
+  ["bVoice","bVideo"].forEach(i=>$("#"+i).hidden=true);
+  ["bMic","bScr","bEnd"].forEach(i=>$("#"+i).hidden=false);
+  $("#bCam").hidden=!video;
+  sig(null,{t:"in",n:name,p:photo});
+  room&&room.emit("sig",{t:"in",from:ME,n:name});
+  $("#status").textContent="In call";
+}
+function endCall(){
+  if(!inCall)return;
+  sig(null,{t:"bye"});
+  room&&room.emit("sig",{t:"c",from:ME,id:"b"+Date.now(),i:0,n:1,s:JSON.stringify({t:"bye"})});
+  Object.keys(peers).forEach(drop);
+  local&&local.getTracks().forEach(t=>t.stop());scr&&scr.getTracks().forEach(t=>t.stop());
+  local=null;scr=null;inCall=false;
+  const me=$("#me");me&&me.remove();
+  ["bVoice","bVideo"].forEach(i=>$("#"+i).hidden=false);
+  ["bMic","bCam","bScr","bEnd"].forEach(i=>{$("#"+i).hidden=true;$("#"+i).classList.remove("on")});
+  $("#status").textContent="Call ended";
+}
+$("#bVoice").onclick=()=>startCall(false);
+$("#bVideo").onclick=()=>startCall(true);
+$("#bEnd").onclick=endCall;
+$("#bMic").onclick=e=>{const a=local.getAudioTracks()[0];if(!a)return;a.enabled=!a.enabled;e.target.classList.toggle("on",!a.enabled);e.target.textContent=a.enabled?"🎙 Mic":"🔇 Muted"};
+$("#bCam").onclick=e=>{const v=local.getVideoTracks()[0];if(!v)return;v.enabled=!v.enabled;e.target.classList.toggle("on",!v.enabled)};
+$("#bScr").onclick=async e=>{
+  if(scr){stopScr();return}
+  try{
+    scr=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
+  }catch(err){return}
+  const st=scr.getVideoTracks()[0];
+  Object.values(peers).forEach(p=>{
+    if(!p.pc)return;
+    const s=p.pc.getSenders().find(x=>x.track&&x.track.kind==="video");
+    if(s)s.replaceTrack(st);else p.pc.addTrack(st,scr);
+  });
+  const v=$("#me video");if(v)v.srcObject=scr;$("#me").classList.add("screen");
+  e.target.classList.add("on");
+  st.onended=stopScr;
+};
+function stopScr(){
+  if(!scr)return;
+  const cam=local&&local.getVideoTracks()[0]||null;
+  Object.values(peers).forEach(p=>{
+    if(!p.pc)return;
+    const s=p.pc.getSenders().find(x=>x.track&&scr.getTracks().includes(x.track));
+    if(s)s.replaceTrack(cam);
+  });
+  scr.getTracks().forEach(t=>t.stop());scr=null;
+  const v=$("#me video");if(v)v.srcObject=local;$("#me").classList.remove("screen");
+  $("#bScr").classList.remove("on");
+}
+document.addEventListener("dblclick",e=>{
+  const t=e.target.closest&&e.target.closest(".tile video");
+  if(t&&t.requestFullscreen)t.requestFullscreen().catch(()=>{});
+});
+})();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+</script>
+</body>
+</html>
